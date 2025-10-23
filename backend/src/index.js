@@ -3,6 +3,8 @@
 
 const express = require('express');
 const cors = require('cors');
+const swaggerJsdoc = require('swagger-jsdoc');
+const swaggerUi = require('swagger-ui-express');
 require('dotenv').config();
 
 // Importar as rotas
@@ -13,6 +15,78 @@ const { testConnection } = require('./db');
 
 // Criar instância do Express
 const app = express();
+
+// Configuração do Swagger
+const swaggerOptions = {
+  definition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'API Pokémon Pokédex',
+      version: '1.0.0',
+      description: 'Uma API RESTful para consultar informações sobre Pokémon',
+      contact: {
+        name: 'Desenvolvedor',
+        email: 'dev@pokemon-api.com'
+      }
+    },
+    servers: [
+      {
+        url: `http://localhost:${process.env.PORT || 4000}`,
+        description: 'Servidor de Desenvolvimento'
+      }
+    ],
+    components: {
+      schemas: {
+        Pokemon: {
+          type: 'object',
+          properties: {
+            id: {
+              type: 'integer',
+              description: 'ID único do Pokémon',
+              example: 1
+            },
+            name: {
+              type: 'string',
+              description: 'Nome do Pokémon',
+              example: 'Pikachu'
+            },
+            types: {
+              type: 'array',
+              items: {
+                type: 'string'
+              },
+              description: 'Tipos do Pokémon',
+              example: ['Electric']
+            }
+          }
+        },
+        ApiResponse: {
+          type: 'object',
+          properties: {
+            success: {
+              type: 'boolean',
+              description: 'Indica se a operação foi bem-sucedida'
+            },
+            message: {
+              type: 'string',
+              description: 'Mensagem descritiva'
+            },
+            data: {
+              description: 'Dados retornados pela API'
+            },
+            count: {
+              type: 'integer',
+              description: 'Número de itens retornados'
+            }
+          }
+        }
+      }
+    }
+  },
+  apis: ['./src/routes/*.js'] // Caminhos para os arquivos com as rotas
+};
+
+const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 // Middlewares globais
 app.use(cors()); // Permite requisições de qualquer origem
@@ -44,6 +118,7 @@ app.get('/', (req, res) => {
     version: '1.0.0',
     endpoints: {
       health: '/health',
+      documentation: '/api-docs',
       pokemons: {
         list: 'GET /api/pokemons',
         byId: 'GET /api/pokemons/:id',
@@ -51,9 +126,16 @@ app.get('/', (req, res) => {
         byType: 'GET /api/pokemons/type/:type'
       }
     },
-    documentation: 'Consulte a documentação para mais detalhes'
+    documentation: 'Acesse /api-docs para a documentação interativa do Swagger'
   });
 });
+
+// Rota para servir a documentação do Swagger
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  explorer: true,
+  customCss: '.swagger-ui .topbar { display: none }',
+  customSiteTitle: 'API Pokémon - Documentação'
+}));
 
 // Registrar as rotas da API
 app.use('/api/pokemons', pokemonRoutes);
@@ -67,6 +149,7 @@ app.use((req, res) => {
     availableRoutes: [
       'GET /',
       'GET /health',
+      'GET /api-docs',
       'GET /api/pokemons',
       'GET /api/pokemons/:id',
       'GET /api/pokemons/search/:name',
@@ -105,13 +188,15 @@ const startServer = async () => {
       console.log('\n📋 Endpoints disponíveis:');
       console.log(`   • GET  http://localhost:${port}/`);
       console.log(`   • GET  http://localhost:${port}/health`);
+      console.log(`   • GET  http://localhost:${port}/api-docs`);
       console.log(`   • GET  http://localhost:${port}/api/pokemons`);
       console.log(`   • GET  http://localhost:${port}/api/pokemons/:id`);
       console.log(`   • GET  http://localhost:${port}/api/pokemons/search/:name`);
       console.log(`   • GET  http://localhost:${port}/api/pokemons/type/:type`);
+      console.log('\n📖 Documentação Swagger:');
+      console.log(`   • Swagger UI: http://localhost:${port}/api-docs`);
       console.log('\n💡 Use Ctrl+C para parar o servidor');
       console.log('===========================================\n');
-      // SWAGGER
     });
     
   } catch (error) {
